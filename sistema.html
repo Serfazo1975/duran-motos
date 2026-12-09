@@ -7734,7 +7734,7 @@ window.onload = function() {
         }
 
         // ===== FACTURA ARCA EN A4 (formato oficial tipo ARCA, original/duplicado/triplicado) =====
-        const ARCA_COPIAS = ['ORIGINAL', 'DUPLICADO', 'TRIPLICADO'];
+        const ARCA_COPIAS = ['ORIGINAL'];
         const ARCA_COD = { 1: '01', 6: '06', 11: '11', 3: '03', 8: '08', 13: '13' };
         function arcaMonto(n) { return Number(n || 0).toFixed(2).replace('.', ','); }
         function arcaEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
