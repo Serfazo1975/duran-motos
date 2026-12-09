@@ -7733,6 +7733,178 @@ window.onload = function() {
             saveAllData();
         }
 
+        // ===== FACTURA ARCA EN A4 (formato oficial tipo ARCA, original/duplicado/triplicado) =====
+        const ARCA_COPIAS = ['ORIGINAL', 'DUPLICADO', 'TRIPLICADO'];
+        const ARCA_COD = { 1: '01', 6: '06', 11: '11', 3: '03', 8: '08', 13: '13' };
+        function arcaMonto(n) { return Number(n || 0).toFixed(2).replace('.', ','); }
+        function arcaEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+        function arcaA4PageHTML(doc, copia, pagina, paginas, qrImg) {
+            const a = doc.arca, emp = doc.company || {}, cli = doc.client || {};
+            const tipo = a.cbteTipo;
+            const letra = String(ARCA_TIPOS[tipo] || doc.type || '').replace(/^.*\s([ABC])$/, '$1');
+            const esA = [1, 3].includes(tipo), esC = [11, 13].includes(tipo);
+            const cuitEmp = String(emp.cuit || '').replace(/\D/g, '');
+            const razon = emp.razonSocial || 'DURAN ELIO DAMIAN';
+            const domicilio = emp.domicilioFiscal || 'Pasteur 628 Dpto:2 - Rio Gallegos, Santa Cruz';
+            const iibb = emp.iibb || (cuitEmp ? cuitEmp + '-00' : '');
+            const inicioAct = emp.inicioActividades || '01/05/2023';
+            const f = new Date(doc.id);
+            const fecha = `${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}/${f.getFullYear()}`;
+            const docCli = String(cli.cuit || cli.dni || '').replace(/\D/g, '');
+            const tipoDocCli = docCli.length === 11 ? 'CUIT' : (docCli ? 'DNI' : '');
+            const items = (doc.items || doc.sale?.items || []);
+            const bruto = items.reduce((s, i) => s + i.price * i.quantity, 0) || 1;
+            const k = (Number(doc.total) || bruto) / bruto; // reparte descuentos
+            const filas = items.map(i => {
+                const pConIva = i.price * k;
+                const unit = esA ? pConIva / 1.21 : pConIva;
+                const sub = unit * i.quantity;
+                const subIva = pConIva * i.quantity;
+                return `<tr>
+                    <td>${arcaEsc(i.code || i.sku || '')}</td>
+                    <td class="l">${arcaEsc(i.name)}</td>
+                    <td>${Number(i.quantity).toFixed(2).replace('.', ',')}</td>
+                    <td>unidades</td>
+                    <td>${arcaMonto(unit)}</td>
+                    <td>0,00</td>
+                    <td>${arcaMonto(sub)}</td>
+                    <td>${esA ? '21%' : (esC ? '-' : '21%')}</td>
+                    <td>${arcaMonto(esA ? subIva : sub)}</td>
+                </tr>`;
+            }).join('');
+            const neto = esC ? Number(doc.total) : Number(doc.subtotal);
+            const iva = esC ? 0 : Number(doc.iva);
+            const totalesIVA = esA ? `
+                <div class="tr"><span>Importe Neto Gravado: $</span><b>${arcaMonto(neto)}</b></div>
+                <div class="tr"><span>IVA 27%: $</span><b>0,00</b></div>
+                <div class="tr"><span>IVA 21%: $</span><b>${arcaMonto(iva)}</b></div>
+                <div class="tr"><span>IVA 10.5%: $</span><b>0,00</b></div>
+                <div class="tr"><span>IVA 5%: $</span><b>0,00</b></div>
+                <div class="tr"><span>IVA 2.5%: $</span><b>0,00</b></div>
+                <div class="tr"><span>IVA 0%: $</span><b>0,00</b></div>
+                <div class="tr"><span>Importe Otros Tributos: $</span><b>0,00</b></div>` : (esC ? `
+                <div class="tr"><span>Subtotal: $</span><b>${arcaMonto(doc.total)}</b></div>
+                <div class="tr"><span>Importe Otros Tributos: $</span><b>0,00</b></div>` : `
+                <div class="tr"><span>Subtotal: $</span><b>${arcaMonto(doc.total)}</b></div>
+                <div class="tr"><span>Importe Otros Tributos: $</span><b>0,00</b></div>`);
+            const transparencia = (!esA && !esC) ? `<div class="transp">Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)<br>IVA Contenido: $ ${arcaMonto(iva)} &nbsp;|&nbsp; Otros Impuestos Nacionales Indirectos: $ 0,00</div>` : '';
+            return `
+            <section class="pagina">
+                ${a.env !== 'prod' ? '<div class="homo">HOMOLOGACIÓN · SIN VALIDEZ FISCAL</div>' : ''}
+                <div class="copia">${copia}</div>
+                <div class="cab">
+                    <div class="cab-izq">
+                        <div class="razon-titulo">${arcaEsc(razon)}</div>
+                        <p><b>Razón Social:</b> ${arcaEsc(razon)}</p>
+                        <p><b>Domicilio Comercial:</b> ${arcaEsc(domicilio)}</p>
+                        <p><b>Condición frente al IVA:</b> <b>${arcaEsc(emp.condition || 'IVA Responsable Inscripto')}</b></p>
+                    </div>
+                    <div class="letra"><div class="l">${letra}</div><div class="c">COD. ${ARCA_COD[tipo] || ''}</div></div>
+                    <div class="cab-der">
+                        <div class="fact">FACTURA</div>
+                        <p><b>Punto de Venta:</b> <b>${String(a.ptoVta).padStart(5, '0')}</b> &nbsp;&nbsp; <b>Comp. Nro:</b> <b>${String(a.nro).padStart(8, '0')}</b></p>
+                        <p><b>Fecha de Emisión:</b> <b>${fecha}</b></p>
+                        <p class="sp"><b>CUIT:</b> ${cuitEmp}</p>
+                        <p><b>Ingresos Brutos:</b> ${arcaEsc(iibb)}</p>
+                        <p><b>Fecha de Inicio de Actividades:</b> ${arcaEsc(inicioAct)}</p>
+                    </div>
+                </div>
+                <div class="rec">
+                    <div class="rec-fila">
+                        <span>${tipoDocCli ? `<b>${tipoDocCli}:</b> ${docCli}` : '&nbsp;'}</span>
+                        <span><b>Apellido y Nombre / Razón Social:</b> ${arcaEsc(cli.name || 'Consumidor Final')}</span>
+                    </div>
+                    <div class="rec-fila">
+                        <span><b>Condición frente al IVA:</b> ${arcaEsc(cli.condition || 'Consumidor Final')}</span>
+                        <span>${cli.address ? `<b>Domicilio Comercial:</b> ${arcaEsc(cli.address)}` : ''}</span>
+                    </div>
+                    <div class="rec-fila"><span><b>Condición de venta:</b> Contado</span></div>
+                </div>
+                <table class="det">
+                    <thead><tr><th>Código</th><th class="l">Producto / Servicio</th><th>Cantidad</th><th>U. medida</th><th>Precio Unit.</th><th>% Bonif</th><th>Subtotal</th><th>Alícuota IVA</th><th>Subtotal c/IVA</th></tr></thead>
+                    <tbody>${filas}</tbody>
+                </table>
+                <div class="tot">
+                    ${totalesIVA}
+                    <div class="tr total"><span>Importe Total: $</span><b>${arcaMonto(doc.total)}</b></div>
+                    ${transparencia}
+                </div>
+                <div class="pie">
+                    <div class="qr">${qrImg ? `<img src="${qrImg}">` : ''}</div>
+                    <div class="arca">
+                        <div class="arca-logo">ARCA</div>
+                        <div class="arca-sub">AGENCIA DE RECAUDACIÓN<br>Y CONTROL ADUANERO</div>
+                        <div class="autorizado">Comprobante Autorizado</div>
+                        <div class="resp">Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación</div>
+                    </div>
+                    <div class="pag">Pág. ${pagina}/${paginas}</div>
+                    <div class="cae"><p><b>CAE N°:</b> ${a.cae}</p><p><b>Fecha de Vto. de CAE:</b> ${arcaFecha(a.caeVto)}</p></div>
+                </div>
+            </section>`;
+        }
+        function arcaA4HTML(doc) {
+            const qrImg = arcaQRDataURL(doc.arca.qrUrl);
+            const paginas = ARCA_COPIAS.map((c, i) => arcaA4PageHTML(doc, c, 1, 1, qrImg)).join('');
+            return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${doc.type} ${doc.number}</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; background: #fff; }
+.pagina { position: relative; width: 210mm; height: 297mm; padding: 10mm 12mm; page-break-after: always; overflow: hidden; }
+.pagina:last-child { page-break-after: auto; }
+.homo { position: absolute; top: 140mm; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: bold; color: rgba(200,0,0,.18); transform: rotate(-25deg); pointer-events: none; }
+.copia { border: 1px solid #000; border-bottom: 0; text-align: center; font-weight: bold; font-size: 15px; padding: 4px 0; letter-spacing: 1px; }
+.cab { display: flex; border: 1px solid #000; position: relative; min-height: 46mm; }
+.cab-izq, .cab-der { flex: 1; padding: 8px 10px; }
+.cab-der { padding-left: 14mm; }
+.cab-izq { padding-right: 14mm; }
+.cab-izq p, .cab-der p { margin: 4px 0; }
+.razon-titulo { font-size: 15px; font-weight: bold; text-align: center; margin: 4px 0 18px; }
+.fact { font-size: 22px; font-weight: bold; margin: 6px 0 8px; }
+.sp { margin-top: 12px !important; }
+.letra { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 16mm; border: 1px solid #000; border-top: 0; background: #fff; text-align: center; padding: 2px 0 3px; }
+.letra .l { font-size: 30px; font-weight: bold; line-height: 1.05; }
+.letra .c { font-size: 9px; font-weight: bold; }
+.cab::after { content: ''; position: absolute; left: 50%; top: 16mm; bottom: 0; border-left: 1px solid #000; }
+.rec { border: 1px solid #000; border-top: 0; padding: 6px 10px; margin-top: 4mm; border-top: 1px solid #000; }
+.rec-fila { display: flex; justify-content: space-between; gap: 12px; margin: 5px 0; }
+.det { width: 100%; border-collapse: collapse; margin-top: 8mm; font-size: 10px; }
+.det th { background: #bdbdbd; border: 1px solid #777; padding: 4px 3px; font-size: 10px; }
+.det td { padding: 5px 3px; text-align: right; vertical-align: top; }
+.det td:nth-child(3), .det td:nth-child(4), .det td:nth-child(8) { text-align: center; }
+.det th.l, .det td.l { text-align: left; }
+.tot { position: absolute; left: 12mm; right: 12mm; bottom: 52mm; border: 1px solid #000; padding: 10px 12px; text-align: right; }
+.tr { display: flex; justify-content: flex-end; gap: 28mm; margin: 3px 0; }
+.tr span { min-width: 60mm; text-align: right; font-weight: bold; }
+.tr b { min-width: 28mm; text-align: right; }
+.tr.total { font-size: 13px; margin-top: 6px; }
+.transp { text-align: left; font-size: 9px; margin-top: 8px; border-top: 1px solid #999; padding-top: 5px; }
+.pie { position: absolute; left: 12mm; right: 12mm; bottom: 12mm; height: 36mm; }
+.qr { position: absolute; left: 0; bottom: 0; width: 34mm; height: 34mm; }
+.qr img { width: 34mm; height: 34mm; }
+.arca { position: absolute; left: 40mm; bottom: 0; width: 80mm; }
+.arca-logo { font-size: 30px; font-weight: bold; letter-spacing: 1px; line-height: 1; }
+.arca-sub { font-size: 6px; line-height: 1.2; margin-bottom: 6px; }
+.autorizado { font-weight: bold; font-style: italic; font-size: 12px; margin-top: 4px; }
+.resp { font-size: 8px; font-weight: bold; font-style: italic; margin-top: 14px; }
+.pag { position: absolute; left: 105mm; top: 0; font-weight: bold; }
+.cae { position: absolute; right: 0; top: 8mm; text-align: right; font-size: 12px; }
+.cae p { margin: 4px 0; }
+@media screen { body { background: #ddd; } .pagina { margin: 8px auto; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.4); } }
+</style></head><body>${paginas}
+<script>window.onload = function () { setTimeout(function () { window.print(); }, 400); };<\/script>
+</body></html>`;
+        }
+        function printArcaA4() {
+            const doc = currentDocument;
+            if (!doc || !doc.arca) return;
+            const w = window.open('', '_blank', 'width=900,height=1000');
+            if (!w) { alert('El navegador bloqueó la ventana de impresión. Habilitá las ventanas emergentes para este sitio.'); return; }
+            w.document.open();
+            w.document.write(arcaA4HTML(doc));
+            w.document.close();
+        }
+
         function showDocumentModal() {
             const content = document.getElementById('document-content');
             const doc = currentDocument;
@@ -7828,6 +8000,8 @@ window.onload = function() {
         }
 
         function handlePrint() {
+            // Facturas autorizadas por ARCA: formato A4 oficial. El resto de los comprobantes se imprime como siempre.
+            if (currentDocument && currentDocument.arca) { printArcaA4(); return; }
             window.print();
         }
 
