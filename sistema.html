@@ -2032,6 +2032,9 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
                 <button onclick="setActiveTab('presupuesto')" id="tab-presupuesto" class="tab-button tab-inactive" style="flex:1;padding:7px 4px;border-radius:8px;font-size:0.8rem;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:all .25s;">
                     📋 Presupuesto
                 </button>
+                <button onclick="setActiveTab('facturas')" id="tab-facturas" class="tab-button tab-inactive" style="flex:1;padding:7px 4px;border-radius:8px;font-size:0.8rem;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:all .25s;">
+                    🧾 Facturas
+                </button>
                 <button onclick="setActiveTab('catalogo')" id="tab-catalogo" class="tab-button tab-inactive admin-only" style="flex:1;padding:7px 4px;border-radius:8px;font-size:0.8rem;font-weight:600;display:none;align-items:center;justify-content:center;gap:4px;white-space:nowrap;transition:all .25s;">
                     📚 Catálogo ref.
                 </button>
@@ -3016,6 +3019,26 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
                 <div id="tw-list" style="display:grid;gap:6px;margin-bottom:16px;"></div>
                 <h3 style="font-weight:700;margin-bottom:6px;">Manuales</h3>
                 <div id="tm-list" style="display:grid;gap:6px;"></div>
+            </div>
+        </div>
+
+        <div id="facturas-content" class="px-8 pb-8" style="display: none;">
+            <div class="bg-white bg-opacity-90 backdrop-blur-sm rounded-2xl shadow-2xl p-8">
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">🧾 Facturas emitidas</h2>
+                <p class="text-sm text-gray-500 mb-6">Acá quedan guardadas todas las facturas. Podés verlas y reimprimirlas cuando quieras.</p>
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-blue-100 rounded-xl p-4 text-center"><p class="text-2xl font-bold text-blue-700" id="fact-stat-arca">0</p><p class="text-xs text-gray-500">Facturas ARCA</p></div>
+                    <div class="bg-green-100 rounded-xl p-4 text-center"><p class="text-2xl font-bold text-green-700" id="fact-stat-total">$0</p><p class="text-xs text-gray-500">Total facturado en ARCA</p></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                    <input id="fact-search" oninput="renderFacturas()" placeholder="Buscar por número, cliente o CAE" class="md:col-span-2 px-4 py-3 rounded-xl border border-gray-200" />
+                    <select id="fact-filter" onchange="renderFacturas()" class="px-4 py-3 rounded-xl border border-gray-200">
+                        <option value="arca">Solo ARCA</option>
+                        <option value="all">Todas (incluye internas)</option>
+                        <option value="interna">Solo internas</option>
+                    </select>
+                </div>
+                <div id="fact-list" style="display:grid;gap:8px;"></div>
             </div>
         </div>
 
@@ -5232,7 +5255,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             
             if ((tab === 'log' || tab === 'backup' || tab === 'catalogo' || tab === 'tienda') && !isAdmin()) { alert('⛔ Solo el Administrador puede abrir esta sección.'); tab = 'dashboard'; }
             activeTab = tab;
-            const tabs = ['dashboard', 'ventas', 'inventario', 'etiquetas', 'calendario', 'clientes', 'reparaciones', 'backup', 'log', 'reportes', 'presupuesto', 'catalogo', 'tienda'];
+            const tabs = ['dashboard', 'ventas', 'inventario', 'etiquetas', 'calendario', 'clientes', 'reparaciones', 'backup', 'log', 'reportes', 'presupuesto', 'facturas', 'catalogo', 'tienda'];
             tabs.forEach(t => {
                 document.getElementById(t + '-content').style.display = 'none';
                 const tabButton = document.getElementById('tab-' + t);
@@ -5284,6 +5307,9 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
                 case 'presupuesto':
                     initPresupuesto();
                     setTimeout(ajustarPresupuestoMovil, 60);
+                    break;
+                case 'facturas':
+                    renderFacturas();
                     break;
                 case 'catalogo':
                     catInit();
@@ -7903,6 +7929,56 @@ ${preview ? '' : '<script>window.onload = function () { setTimeout(function () {
             w.document.open();
             w.document.write(arcaA4HTML(doc));
             w.document.close();
+        }
+
+        // ===== PESTAÑA FACTURAS EMITIDAS =====
+        function renderFacturas() {
+            const list = document.getElementById('fact-list');
+            if (!list) return;
+            const q = (document.getElementById('fact-search').value || '').toLowerCase().trim();
+            const filtro = document.getElementById('fact-filter').value;
+            const todas = (invoices || []).slice().sort((a, b) => (b.id || 0) - (a.id || 0));
+            const arcas = todas.filter(f => f.arca && f.arca.env === 'prod');
+            document.getElementById('fact-stat-arca').textContent = arcas.length;
+            document.getElementById('fact-stat-total').textContent = formatCurrency(arcas.reduce((s, f) => s + Number(f.total || 0), 0));
+            const vis = todas.filter(f => {
+                if (filtro === 'arca' && !f.arca) return false;
+                if (filtro === 'interna' && f.arca) return false;
+                if (!q) return true;
+                const txt = [f.number, f.type, f.client && f.client.name, f.client && f.client.cuit, f.arca && f.arca.cae].join(' ').toLowerCase();
+                return txt.includes(q);
+            });
+            if (!vis.length) { list.innerHTML = '<p class="text-center text-gray-500 py-8">No hay facturas para mostrar.</p>'; return; }
+            list.innerHTML = vis.map(f => {
+                const fecha = new Date(f.id).toLocaleDateString('es-AR');
+                const badge = f.arca
+                    ? (f.arca.env === 'prod' ? '<span style="background:#dbeafe;color:#1d4ed8;" class="text-xs font-bold px-2 py-1 rounded-lg">ARCA · CAE ' + arcaEsc(f.arca.cae) + '</span>' : '<span style="background:#fee2e2;color:#b91c1c;" class="text-xs font-bold px-2 py-1 rounded-lg">PRUEBA (sin validez)</span>')
+                    : '<span style="background:#f3f4f6;color:#4b5563;" class="text-xs font-bold px-2 py-1 rounded-lg">Interna</span>';
+                return `<div class="p-4 rounded-xl border border-gray-200 bg-white flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="font-bold text-gray-800">${arcaEsc(f.type)} N° ${arcaEsc(f.number)}</p>
+                        <p class="text-sm text-gray-600">${arcaEsc((f.client && f.client.name) || 'Consumidor Final')} · ${fecha}</p>
+                        <div class="mt-1">${badge}</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <p class="text-lg font-bold text-green-600">${formatCurrency(f.total || 0)}</p>
+                        <button onclick="verFactura(${f.id})" class="px-4 py-2 rounded-xl font-bold text-sm text-white" style="background:#3b82f6;">👁️ Ver</button>
+                        ${f.arca ? `<button onclick="reimprimirFactura(${f.id})" class="px-4 py-2 rounded-xl font-bold text-sm text-white" style="background:#4f46e5;">🖨️ A4</button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        function verFactura(id) {
+            const f = (invoices || []).find(x => x.id === id);
+            if (!f) return;
+            currentDocument = f;
+            showDocumentModal();
+        }
+        function reimprimirFactura(id) {
+            const f = (invoices || []).find(x => x.id === id);
+            if (!f) return;
+            currentDocument = f;
+            printArcaA4();
         }
 
         function showDocumentModal() {
