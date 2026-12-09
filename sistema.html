@@ -7842,7 +7842,7 @@ window.onload = function() {
                 </div>
             </section>`;
         }
-        function arcaA4HTML(doc) {
+        function arcaA4HTML(doc, preview) {
             const qrImg = arcaQRDataURL(doc.arca.qrUrl);
             const paginas = ARCA_COPIAS.map((c, i) => arcaA4PageHTML(doc, c, 1, 1, qrImg)).join('');
             return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${doc.type} ${doc.number}</title>
@@ -7890,9 +7890,9 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; co
 .pag { position: absolute; left: 105mm; top: 0; font-weight: bold; }
 .cae { position: absolute; right: 0; top: 8mm; text-align: right; font-size: 12px; }
 .cae p { margin: 4px 0; }
-@media screen { body { background: #ddd; } .pagina { margin: 8px auto; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.4); } }
+@media screen { body { background: ${preview ? '#fff' : '#ddd'}; } .pagina { margin: ${preview ? '0' : '8px auto'}; background: #fff; ${preview ? '' : 'box-shadow: 0 0 6px rgba(0,0,0,.4);'} } }
 </style></head><body>${paginas}
-<script>window.onload = function () { setTimeout(function () { window.print(); }, 400); };<\/script>
+${preview ? '' : '<script>window.onload = function () { setTimeout(function () { window.print(); }, 400); };<\/script>'}
 </body></html>`;
         }
         function printArcaA4() {
@@ -7908,6 +7908,20 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 11px; co
         function showDocumentModal() {
             const content = document.getElementById('document-content');
             const doc = currentDocument;
+            // Facturas ARCA: la vista previa es la misma factura A4 que se imprime
+            if (doc && doc.arca) {
+                content.style.padding = '12px';
+                content.innerHTML = '<div id="arca-preview-wrap" style="width:100%;overflow:hidden;background:#fff;"><iframe id="arca-preview-frame" style="width:794px;height:1123px;border:0;transform-origin:0 0;background:#fff;"></iframe></div>';
+                const fr = document.getElementById('arca-preview-frame');
+                fr.srcdoc = arcaA4HTML(doc, true);
+                document.getElementById('document-modal').style.display = 'flex';
+                const wrap = document.getElementById('arca-preview-wrap');
+                const k = Math.min(1, wrap.clientWidth / 794);
+                fr.style.transform = `scale(${k})`;
+                wrap.style.height = Math.round(1123 * k) + 'px';
+                return;
+            }
+            content.style.padding = '';
             
             content.innerHTML = `
                 <div class="text-center border-b border-gray-200 pb-6 mb-6">
