@@ -249,6 +249,11 @@ Deno.serve(async (req) => {
         servidores: { app: tag(dummy, "AppServer"), db: tag(dummy, "DbServer"), auth: tag(dummy, "AuthServer") },
       });
     }
+    if (action === "prueba") {
+      // Solo homologación: factura B a consumidor final por $121, para verificar todo el circuito
+      if (ENV !== "homo") return json({ ok: false, errores: ["La factura de prueba solo funciona en homologación"] }, 400);
+      return json(await facturar({ cbteTipo: 6, total: 121, docTipo: 99, docNro: "0", condicionCliente: "Consumidor Final" }, u.user.email ?? null));
+    }
     if (action === "ultimo") {
       return json({ ok: true, env: ENV, ptoVta: PTO_VTA, ultimo: await ultimoAutorizado(parseInt(p.cbteTipo, 10)) });
     }

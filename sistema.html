@@ -3601,6 +3601,17 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
                     </select>
                 </div>
 
+                <!-- Facturación electrónica ARCA (V32) -->
+                <div class="border-t border-gray-200 pt-5">
+                    <label class="block text-sm font-bold text-gray-700 mb-1">🏛️ Facturación electrónica ARCA</label>
+                    <p class="text-xs text-gray-500 mb-3">Prueba la conexión con ARCA. En homologación también podés emitir una factura B de prueba ($121, sin validez fiscal).</p>
+                    <div class="flex gap-2 flex-wrap">
+                        <button type="button" onclick="arcaProbar('estado')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm">Probar conexión</button>
+                        <button type="button" onclick="arcaProbar('prueba')" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-bold text-sm">Factura de prueba (homologación)</button>
+                    </div>
+                    <pre id="arca-test-result" class="mt-3 text-xs bg-gray-50 p-3 rounded-lg whitespace-pre-wrap" style="display:none"></pre>
+                </div>
+
                 <!-- Diseño y Colores -->
                 <div class="border-t border-gray-200 pt-5">
                     <label class="block text-sm font-bold text-gray-700 mb-1">🎨 Diseño y Colores</label>
@@ -7615,6 +7626,25 @@ window.onload = function() {
                 box.innerHTML = '';
                 new QRCode(box, { text: doc.arca.qrUrl, width: 110, height: 110, correctLevel: QRCode.CorrectLevel.M });
             }, 0);
+        }
+        async function arcaProbar(action) {
+            const out = document.getElementById('arca-test-result');
+            out.style.display = 'block';
+            out.textContent = '⏳ Consultando ARCA...';
+            if (!sb) { out.textContent = 'Sin conexión con el servidor.'; return; }
+            try {
+                const { data, error } = await sb.functions.invoke('arca-facturar', { body: { action } });
+                let res = data;
+                if (error) { try { res = await error.context.json(); } catch (e) { res = { ok: false, errores: [error.message] }; } }
+                if (res && res.ok && res.comprobante) {
+                    const c = res.comprobante;
+                    out.textContent = `✅ Factura B de prueba autorizada (${c.env})\nNro: ${String(c.pto_vta).padStart(5,'0')}-${String(c.cbte_nro).padStart(8,'0')}\nCAE: ${c.cae}  Vto: ${arcaFecha(c.cae_vto)}\nTotal: ${c.imp_total} (neto ${c.imp_neto} + IVA ${c.imp_iva})`;
+                } else if (res && res.ok) {
+                    out.textContent = '✅ Conectado\n' + JSON.stringify(res, null, 2);
+                } else {
+                    out.textContent = '❌ ' + ((res && res.errores) || ['Error desconocido']).join('\n');
+                }
+            } catch (e) { out.textContent = '❌ ' + (e.message || e); }
         }
         async function generateArcaInvoice() {
             if (!completedSale) return;
