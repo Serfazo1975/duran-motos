@@ -136,6 +136,14 @@
         .label-medium { width: 80mm; height: 50mm; }
         .label-large { width: 100mm; height: 60mm; }
 
+        /* Tamaño 3x7 cm (70x30mm) y etiquetas chicas: diseño compacto para que todo entre */
+        .label-3x7 { width: 70mm; height: 30mm; }
+        .label-compact { padding: 1.5mm 2mm !important; min-height: 0 !important; overflow: hidden; }
+        .label-compact .label-text { font-size: 7.5px; margin: 0; line-height: 1.15; }
+        .label-compact .label-price { font-size: 10px; line-height: 1.15; }
+        .label-compact .barcode-container { margin: 1px 0; }
+        .label-compact .barcode-container svg { max-width: 100%; height: auto; display: block; }
+
         .barcode-container {
             margin: 5px 0;
         }
@@ -2423,7 +2431,22 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
                                         <option value="small">Pequeña (60x40mm)</option>
                                         <option value="medium" selected>Mediana (80x50mm)</option>
                                         <option value="large">Grande (100x60mm)</option>
+                                        <option value="3x7">Chica 3x7 cm (70x30mm)</option>
+                                        <option value="custom">Personalizado (elegir medida)</option>
                                     </select>
+                                    <div id="label-custom-size" class="hidden mt-3 p-3 bg-white rounded-xl border border-pink-200">
+                                        <p class="text-xs text-gray-600 mb-2">Medida personalizada en milímetros (1 cm = 10 mm)</p>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <label class="block">
+                                                <span class="block text-xs font-bold text-gray-700 mb-1">Ancho (mm)</span>
+                                                <input type="number" id="label-custom-width" min="20" max="200" step="1" value="70" oninput="onLabelCustomSizeChange()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                            </label>
+                                            <label class="block">
+                                                <span class="block text-xs font-bold text-gray-700 mb-1">Alto (mm)</span>
+                                                <input type="number" id="label-custom-height" min="15" max="200" step="1" value="30" oninput="onLabelCustomSizeChange()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div>
@@ -4381,6 +4404,8 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
         let selectedProducts = [];
         let labelConfig = {
             size: 'medium',
+            customWidth: 70,   // mm, usado cuando size === 'custom'
+            customHeight: 30,  // mm
             includeName: true,
             includeCode: true,
             includePrice: true,
@@ -5422,8 +5447,73 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             document.getElementById('stats-low-stock').textContent = lowStockCount;
         }
 
+        // ===== Tamaños de etiqueta =====
+        // Medidas en mm de cada tamaño. 'custom' toma ancho/alto que elige el usuario.
+        const LABEL_SIZES = {
+            small:  { w: 60,  h: 40 },
+            medium: { w: 80,  h: 50 },
+            large:  { w: 100, h: 60 },
+            '3x7':  { w: 70,  h: 30 }
+        };
+
+        function clampLabelMM(value, min, max, fallback) {
+            const n = parseFloat(value);
+            if (!isFinite(n)) return fallback;
+            return Math.min(max, Math.max(min, n));
+        }
+
+        function getLabelDims() {
+            if (labelConfig.size === 'custom') {
+                return {
+                    w: clampLabelMM(labelConfig.customWidth, 20, 200, 70),
+                    h: clampLabelMM(labelConfig.customHeight, 15, 200, 30)
+                };
+            }
+            return LABEL_SIZES[labelConfig.size] || LABEL_SIZES.medium;
+        }
+
+        // Aplica clase y medida a un div de etiqueta (vista previa o impresión)
+        function applyLabelSize(el, extraClasses) {
+            const dims = getLabelDims();
+            const compact = dims.h <= 35 || dims.w <= 50;
+            el.className = `label-preview label-${labelConfig.size}${compact ? ' label-compact' : ''}${extraClasses ? ' ' + extraClasses : ''}`;
+            if (labelConfig.size === 'custom') {
+                el.style.width = dims.w + 'mm';
+                el.style.height = dims.h + 'mm';
+                el.style.minHeight = '0';
+            } else {
+                el.style.width = '';
+                el.style.height = '';
+                el.style.minHeight = '';
+            }
+        }
+
+        // Parámetros del código de barras según el tamaño (los 3 originales no cambian)
+        function getBarcodeOptions() {
+            if (labelConfig.size === 'small')  return { width: 1,   height: 30 };
+            if (labelConfig.size === 'medium') return { width: 1.5, height: 40 };
+            if (labelConfig.size === 'large')  return { width: 2,   height: 50 };
+            const dims = getLabelDims();
+            return {
+                width: dims.w <= 60 ? 1 : dims.w <= 85 ? 1.3 : 2,
+                height: Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
+            };
+        }
+
+        function onLabelCustomSizeChange() {
+            const w = document.getElementById('label-custom-width').value;
+            const h = document.getElementById('label-custom-height').value;
+            localStorage.setItem('duran_motos_label_custom_size', JSON.stringify({ w, h }));
+            updateLabelPreview();
+        }
+
         function updateLabelPreview() {
             labelConfig.size = document.getElementById('label-size').value;
+            const customBox = document.getElementById('label-custom-size');
+            if (customBox) customBox.classList.toggle('hidden', labelConfig.size !== 'custom');
+            labelConfig.customWidth = clampLabelMM(document.getElementById('label-custom-width')?.value, 20, 200, 70);
+            labelConfig.customHeight = clampLabelMM(document.getElementById('label-custom-height')?.value, 15, 200, 30);
+            localStorage.setItem('duran_motos_label_size', labelConfig.size);
             labelConfig.includeName = document.getElementById('include-name').checked;
             labelConfig.includeCode = document.getElementById('include-code').checked;
             labelConfig.includePrice = document.getElementById('include-price').checked;
@@ -5433,7 +5523,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             labelConfig.quantity = parseInt(document.getElementById('label-quantity').value) || 1;
             
             const preview = document.getElementById('label-preview');
-            preview.className = `label-preview label-${labelConfig.size}`;
+            applyLabelSize(preview);
             
             const exampleProduct = selectedProducts.length > 0 ? selectedProducts[0] : products[0];
             
@@ -5492,8 +5582,8 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
                         if (typeof JsBarcode !== 'undefined') {
                             JsBarcode(`#${barcodeId}`, product.code, {
                                 format: labelConfig.barcodeFormat,
-                                width: labelConfig.size === 'small' ? 1 : labelConfig.size === 'medium' ? 1.5 : 2,
-                                height: labelConfig.size === 'small' ? 30 : labelConfig.size === 'medium' ? 40 : 50,
+                                width: getBarcodeOptions().width,
+                                height: getBarcodeOptions().height,
                                 displayValue: false,
                                 margin: 2
                             });
@@ -5564,7 +5654,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             const renderPromises = [];
             generatedLabels.forEach((product, index) => {
                 const labelDiv = document.createElement('div');
-                labelDiv.className = `label-preview label-${labelConfig.size} label-print bg-white`;
+                applyLabelSize(labelDiv, 'label-print bg-white');
                 labelDiv.id = `generated-label-${index}`;
                 labelsGrid.appendChild(labelDiv);
                 renderPromises.push(generateLabelHTML(product, labelDiv));
@@ -5596,8 +5686,9 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
 body { font-family: Inter, Arial, sans-serif; background: white; padding: 8mm; }
 @page { margin: 8mm; size: A4; }
 .labels-print-area {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
     gap: 3mm;
 }
 .label-preview {
@@ -5615,6 +5706,12 @@ body { font-family: Inter, Arial, sans-serif; background: white; padding: 8mm; }
 .label-small  { width: 60mm; height: 40mm; }
 .label-medium { width: 80mm; height: 50mm; }
 .label-large  { width: 100mm; height: 60mm; }
+.label-3x7    { width: 70mm; height: 30mm; }
+.label-custom { overflow: hidden; }
+.label-compact { padding: 1.5mm 2mm !important; overflow: hidden; }
+.label-compact .label-text { font-size: 7.5px; margin: 0; line-height: 1.15; }
+.label-compact .label-price { font-size: 10px; line-height: 1.15; }
+.label-compact .barcode-container { margin: 1px 0; }
 .label-print  { border: 1px solid #ccc; box-shadow: none; }
 .barcode-container { margin: 5px 0; }
 .barcode-container svg { max-width: 100%; height: auto; }
@@ -8249,6 +8346,22 @@ ${preview ? '' : '<script>window.onload = function () { setTimeout(function () {
             if (labelCompanyNameInput) {
                 labelCompanyNameInput.value = savedLabelCompanyName || companyData.siteName || companyData.name || 'DURAN MOTOS';
             }
+
+            // Recordar el último tamaño de etiqueta elegido (incluida la medida personalizada)
+            try {
+                const savedCustom = JSON.parse(localStorage.getItem('duran_motos_label_custom_size') || 'null');
+                if (savedCustom) {
+                    if (savedCustom.w) document.getElementById('label-custom-width').value = savedCustom.w;
+                    if (savedCustom.h) document.getElementById('label-custom-height').value = savedCustom.h;
+                }
+                const savedSize = localStorage.getItem('duran_motos_label_size');
+                const sizeSelect = document.getElementById('label-size');
+                if (savedSize && sizeSelect && [...sizeSelect.options].some(o => o.value === savedSize)) {
+                    sizeSelect.value = savedSize;
+                }
+                const customBox = document.getElementById('label-custom-size');
+                if (customBox && sizeSelect) customBox.classList.toggle('hidden', sizeSelect.value !== 'custom');
+            } catch (e) { console.warn('No se pudo restaurar el tamaño de etiqueta', e); }
             
             // Agregar algunas reparaciones de ejemplo si no hay datos (solo en modo demostracion)
             if (LOAD_SAMPLE_DATA && repairs.length === 0) {
