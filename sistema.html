@@ -5622,7 +5622,8 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             const dims = getLabelDims();
             return {
                 width: dims.w <= 60 ? 1 : dims.w <= 85 ? 1.3 : 2,
-                height: dims.h <= 22 ? 10 : Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
+                // En etiquetas mini, cada línea de texto que se desactiva le deja ~4px más al código de barras
+                height: dims.h <= 22 ? 10 + 4 * [labelConfig.includeCompany, labelConfig.includeName, labelConfig.includeCode].filter(v => !v).length - (labelConfig.includeCategory ? 4 : 0) : Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
             };
         }
 
