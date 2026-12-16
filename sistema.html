@@ -2456,6 +2456,21 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
                                 <!-- Planchas Avery A4 (opcional: si no se elige, se imprime como siempre) -->
                                 <div class="p-3 bg-white rounded-xl border border-pink-200">
                                     <label class="block text-sm font-bold text-gray-700 mb-2">Plancha de etiquetas (hoja A4: Vicor, Avery)</label>
+                                    <input type="text" id="label-sheet-search" list="label-sheet-codes" oninput="onLabelSheetSearch()" placeholder="🔎 Escribí el modelo (ej: 8755, L7160, 3489)" autocomplete="off" class="w-full px-3 py-2 mb-1 rounded-lg border border-gray-300">
+                                    <datalist id="label-sheet-codes"></datalist>
+                                    <p id="label-sheet-search-msg" class="text-xs mb-2"></p>
+                                    <div id="label-sheet-new" class="hidden mb-3 p-3 rounded-lg border border-orange-200 bg-orange-50 space-y-2">
+                                        <p class="text-xs text-gray-700">Este modelo no está cargado. Copiá las medidas del paquete una sola vez y queda guardado para la próxima.</p>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Ancho etiqueta (mm)</span><input type="number" id="new-sheet-w" step="0.1" min="10" max="210" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Alto etiqueta (mm)</span><input type="number" id="new-sheet-h" step="0.1" min="10" max="297" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Columnas</span><input type="number" id="new-sheet-cols" step="1" min="1" max="10" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Filas</span><input type="number" id="new-sheet-rows" step="1" min="1" max="40" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Separación horizontal (mm)</span><input type="number" id="new-sheet-gx" step="0.1" min="0" value="0" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Separación vertical (mm)</span><input type="number" id="new-sheet-gy" step="0.1" min="0" value="0" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                        </div>
+                                        <button type="button" onclick="saveCustomLabelSheet()" class="w-full px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold">💾 Guardar plancha y usarla</button>
+                                    </div>
                                     <select id="label-avery" onchange="onLabelAveryChange()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
                                         <option value="">Sin plancha (impresión normal, como siempre)</option>
                                         <optgroup label="Vicor (Argentina)">
@@ -5540,6 +5555,107 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             'L7165': { w: 99.1, h: 67.7, cols: 2, rows: 4,  hp: 101.6, vp: 67.7 }
         };
 
+        // Nombres para mostrar de cada plancha (para el buscador)
+        const SHEET_BRANDS = { V8755: 'Vicor 8755' };
+        function sheetDisplayName(code) {
+            if (SHEET_BRANDS[code]) return SHEET_BRANDS[code];
+            if (customLabelSheets[code]) return code + ' (mía)';
+            return 'Avery ' + code;
+        }
+
+        // Planchas que carga el usuario (modelos que no están en la lista), guardadas en este navegador
+        let customLabelSheets = {};
+        try { customLabelSheets = JSON.parse(localStorage.getItem('duran_motos_label_custom_sheets') || '{}') || {}; } catch (e) { customLabelSheets = {}; }
+        Object.entries(customLabelSheets).forEach(([code, sheet]) => { if (!AVERY_SHEETS[code]) AVERY_SHEETS[code] = sheet; });
+
+        function normalizeSheetCode(text) {
+            return String(text || '').toUpperCase()
+                .replace(/AVERY|ZWECKFORM|VICOR|ART[IÍ]CULO|ART\.?|MODELO|N[°º]/g, '')
+                .replace(/[^A-Z0-9]/g, '');
+        }
+
+        function findSheetCode(text) {
+            const q = normalizeSheetCode(text);
+            if (!q) return null;
+            const codes = Object.keys(AVERY_SHEETS);
+            // 1) coincidencia exacta (ej: L7160, 3489); 2) sin la letra de marca (8755 -> V8755)
+            return codes.find(c => c === q) || codes.find(c => c.replace(/^V/, '') === q) || null;
+        }
+
+        function fillSheetDatalist() {
+            const dl = document.getElementById('label-sheet-codes');
+            if (!dl) return;
+            dl.innerHTML = Object.keys(AVERY_SHEETS).map(c => {
+                const a = AVERY_SHEETS[c];
+                return `<option value="${c.replace(/^V(?=\d)/, '')}">${sheetDisplayName(c)} · ${a.w} x ${a.h} mm · ${a.cols * a.rows} por hoja</option>`;
+            }).join('');
+        }
+
+        function addCustomSheetOption(code) {
+            const sel = document.getElementById('label-avery');
+            if (!sel || [...sel.options].some(o => o.value === code)) return;
+            let group = document.getElementById('label-avery-mine');
+            if (!group) {
+                group = document.createElement('optgroup');
+                group.id = 'label-avery-mine';
+                group.label = 'Mis planchas (cargadas a mano)';
+                sel.appendChild(group);
+            }
+            const a = AVERY_SHEETS[code];
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.textContent = `${code} · ${String(a.w).replace('.', ',')} x ${String(a.h).replace('.', ',')} mm · ${a.cols * a.rows} por hoja`;
+            group.appendChild(opt);
+        }
+
+        function onLabelSheetSearch() {
+            const input = document.getElementById('label-sheet-search');
+            const msg = document.getElementById('label-sheet-search-msg');
+            const newBox = document.getElementById('label-sheet-new');
+            const text = input.value.trim();
+            if (!text) { msg.textContent = ''; newBox.classList.add('hidden'); return; }
+            const code = findSheetCode(text);
+            if (code) {
+                newBox.classList.add('hidden');
+                document.getElementById('label-avery').value = code;
+                onLabelAveryChange();
+                const a = AVERY_SHEETS[code];
+                msg.className = 'text-xs mb-2 text-green-700 font-bold';
+                msg.textContent = `✓ ${sheetDisplayName(code)} configurada: ${String(a.w).replace('.', ',')} x ${String(a.h).replace('.', ',')} mm, ${a.cols} x ${a.rows} = ${a.cols * a.rows} por hoja.`;
+            } else {
+                msg.className = 'text-xs mb-2 text-orange-700';
+                msg.textContent = normalizeSheetCode(text).length >= 3 ? 'No encontré ese modelo en la lista.' : '';
+                newBox.classList.toggle('hidden', normalizeSheetCode(text).length < 3);
+            }
+        }
+
+        function saveCustomLabelSheet() {
+            const code = normalizeSheetCode(document.getElementById('label-sheet-search').value);
+            const w = parseFloat(document.getElementById('new-sheet-w').value);
+            const h = parseFloat(document.getElementById('new-sheet-h').value);
+            const cols = parseInt(document.getElementById('new-sheet-cols').value);
+            const rows = parseInt(document.getElementById('new-sheet-rows').value);
+            const gx = parseFloat(document.getElementById('new-sheet-gx').value) || 0;
+            const gy = parseFloat(document.getElementById('new-sheet-gy').value) || 0;
+            if (!code || !(w > 0) || !(h > 0) || !(cols > 0) || !(rows > 0)) {
+                alert('Completá el modelo, el ancho, el alto, las columnas y las filas.');
+                return;
+            }
+            const totalW = cols * w + (cols - 1) * gx;
+            const totalH = rows * h + (rows - 1) * gy;
+            if (totalW > 210.5 || totalH > 297.5) {
+                alert(`Con esas medidas la grilla ocupa ${totalW.toFixed(1)} x ${totalH.toFixed(1)} mm y no entra en una hoja A4 (210 x 297 mm). Revisá los datos.`);
+                return;
+            }
+            const sheet = { w, h, cols, rows, hp: w + gx, vp: h + gy };
+            customLabelSheets[code] = sheet;
+            AVERY_SHEETS[code] = sheet;
+            localStorage.setItem('duran_motos_label_custom_sheets', JSON.stringify(customLabelSheets));
+            addCustomSheetOption(code);
+            fillSheetDatalist();
+            onLabelSheetSearch();
+        }
+
         function getAveryLayout(code) {
             const a = AVERY_SHEETS[code];
             if (!a) return null;
@@ -8568,6 +8684,8 @@ ${preview ? '' : '<script>window.onload = function () { setTimeout(function () {
                 }
                 const customBox = document.getElementById('label-custom-size');
                 if (customBox && sizeSelect) customBox.classList.toggle('hidden', sizeSelect.value !== 'custom');
+                Object.keys(customLabelSheets).forEach(addCustomSheetOption);
+                fillSheetDatalist();
                 const savedAvery = localStorage.getItem('duran_motos_label_avery');
                 const averySelect = document.getElementById('label-avery');
                 if (savedAvery && averySelect && [...averySelect.options].some(o => o.value === savedAvery)) {
