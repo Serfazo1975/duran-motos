@@ -143,6 +143,10 @@
         .label-compact .label-price { font-size: 10px; line-height: 1.15; }
         .label-compact .barcode-container { margin: 1px 0; }
         .label-compact .barcode-container svg { max-width: 100%; height: auto; display: block; }
+        .label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly !important; }
+        .label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+        .label-tiny .barcode-container { margin: 0; }
 
         .barcode-container {
             margin: 5px 0;
@@ -2451,9 +2455,12 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
 
                                 <!-- Planchas Avery A4 (opcional: si no se elige, se imprime como siempre) -->
                                 <div class="p-3 bg-white rounded-xl border border-pink-200">
-                                    <label class="block text-sm font-bold text-gray-700 mb-2">Plancha de etiquetas (hoja A4)</label>
+                                    <label class="block text-sm font-bold text-gray-700 mb-2">Plancha de etiquetas (hoja A4: Vicor, Avery)</label>
                                     <select id="label-avery" onchange="onLabelAveryChange()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
                                         <option value="">Sin plancha (impresión normal, como siempre)</option>
+                                        <optgroup label="Vicor (Argentina)">
+                                            <option value="V8755">Vicor 8755 · 48,5 x 16,9 mm · 64 por hoja (4 x 16)</option>
+                                        </optgroup>
                                         <optgroup label="Avery 70 mm de ancho (3 columnas)">
                                             <option value="3489">Avery 3489 · 70 x 29,7 mm · 30 por hoja (≈ 3x7 cm)</option>
                                             <option value="3422">Avery 3422 · 70 x 35 mm · 24 por hoja</option>
@@ -5516,6 +5523,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
         // w/h = medida de cada etiqueta, cols/rows = grilla, hp/vp = paso horizontal/vertical (etiqueta + separación), en mm.
         // Todas las planchas están centradas en la hoja A4 (210 x 297 mm), así que los márgenes se calculan.
         const AVERY_SHEETS = {
+            'V8755': { w: 48.5, h: 16.9, cols: 4, rows: 16, hp: 48.5,  vp: 16.9 },  // Vicor 8755 (Argentina)
             '3489':  { w: 70,   h: 29.7, cols: 3, rows: 10, hp: 70,    vp: 29.7 },
             '3422':  { w: 70,   h: 35,   cols: 3, rows: 8,  hp: 70,    vp: 35 },
             '3475':  { w: 70,   h: 36,   cols: 3, rows: 8,  hp: 70,    vp: 36 },
@@ -5560,7 +5568,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             if (box) box.classList.toggle('hidden', !layout);
             if (sizeSel) {
                 sizeSel.disabled = !!layout;
-                sizeSel.title = layout ? 'La medida la define la plancha Avery elegida' : '';
+                sizeSel.title = layout ? 'La medida la define la plancha elegida' : '';
             }
             const customBox = document.getElementById('label-custom-size');
             if (customBox && layout) customBox.classList.add('hidden');
@@ -5591,8 +5599,9 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
         function applyLabelSize(el, extraClasses) {
             const dims = getLabelDims();
             const compact = dims.h <= 35 || dims.w <= 50;
+            const tiny = dims.h <= 22;
             const avery = getAveryLayout(labelConfig.avery);
-            el.className = `label-preview ${avery ? 'label-avery' : 'label-' + labelConfig.size}${compact ? ' label-compact' : ''}${extraClasses ? ' ' + extraClasses : ''}`;
+            el.className = `label-preview ${avery ? 'label-avery' : 'label-' + labelConfig.size}${compact ? ' label-compact' : ''}${tiny ? ' label-tiny' : ''}${extraClasses ? ' ' + extraClasses : ''}`;
             if (avery || labelConfig.size === 'custom') {
                 el.style.width = dims.w + 'mm';
                 el.style.height = dims.h + 'mm';
@@ -5613,7 +5622,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             const dims = getLabelDims();
             return {
                 width: dims.w <= 60 ? 1 : dims.w <= 85 ? 1.3 : 2,
-                height: Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
+                height: dims.h <= 22 ? 10 : Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
             };
         }
 
@@ -5845,6 +5854,10 @@ html, body { margin: 0; padding: 0; background: white; font-family: Inter, Arial
 .label-compact .label-text { font-size: 7.5px; margin: 0; }
 .label-compact .label-price { font-size: 10px; line-height: 1.15; }
 .label-compact .barcode-container { margin: 1px 0; }
+.label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly; }
+.label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+.label-tiny .barcode-container { margin: 0; }
 </style>
 </head>
 <body>${pagesHtml}
@@ -5901,6 +5914,10 @@ body { font-family: Inter, Arial, sans-serif; background: white; padding: 8mm; }
 .label-compact .label-text { font-size: 7.5px; margin: 0; line-height: 1.15; }
 .label-compact .label-price { font-size: 10px; line-height: 1.15; }
 .label-compact .barcode-container { margin: 1px 0; }
+.label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly; }
+.label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+.label-tiny .barcode-container { margin: 0; }
 .label-print  { border: 1px solid #ccc; box-shadow: none; }
 .barcode-container { margin: 5px 0; }
 .barcode-container svg { max-width: 100%; height: auto; }
