@@ -143,6 +143,10 @@
         .label-compact .label-price { font-size: 10px; line-height: 1.15; }
         .label-compact .barcode-container { margin: 1px 0; }
         .label-compact .barcode-container svg { max-width: 100%; height: auto; display: block; }
+        .label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly !important; }
+        .label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+        .label-tiny .barcode-container { margin: 0; }
 
         .barcode-container {
             margin: 5px 0;
@@ -2449,6 +2453,73 @@ html.racing button[class*="from-blue-500"][class*="to-purple-600"]:hover,html.ra
                                     </div>
                                 </div>
 
+                                <!-- Planchas Avery A4 (opcional: si no se elige, se imprime como siempre) -->
+                                <div class="p-3 bg-white rounded-xl border border-pink-200">
+                                    <label class="block text-sm font-bold text-gray-700 mb-2">Plancha de etiquetas (hoja A4: Vicor, Avery)</label>
+                                    <input type="text" id="label-sheet-search" list="label-sheet-codes" oninput="onLabelSheetSearch()" placeholder="🔎 Escribí el modelo (ej: 8755, L7160, 3489)" autocomplete="off" class="w-full px-3 py-2 mb-1 rounded-lg border border-gray-300">
+                                    <datalist id="label-sheet-codes"></datalist>
+                                    <p id="label-sheet-search-msg" class="text-xs mb-2"></p>
+                                    <div id="label-sheet-new" class="hidden mb-3 p-3 rounded-lg border border-orange-200 bg-orange-50 space-y-2">
+                                        <p class="text-xs text-gray-700">Este modelo no está cargado. Copiá las medidas del paquete una sola vez y queda guardado para la próxima.</p>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Ancho etiqueta (mm)</span><input type="number" id="new-sheet-w" step="0.1" min="10" max="210" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Alto etiqueta (mm)</span><input type="number" id="new-sheet-h" step="0.1" min="10" max="297" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Columnas</span><input type="number" id="new-sheet-cols" step="1" min="1" max="10" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Filas</span><input type="number" id="new-sheet-rows" step="1" min="1" max="40" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Separación horizontal (mm)</span><input type="number" id="new-sheet-gx" step="0.1" min="0" value="0" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                            <label class="block"><span class="block text-xs font-bold text-gray-700">Separación vertical (mm)</span><input type="number" id="new-sheet-gy" step="0.1" min="0" value="0" class="w-full px-2 py-1 rounded border border-gray-300"></label>
+                                        </div>
+                                        <button type="button" onclick="saveCustomLabelSheet()" class="w-full px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold">💾 Guardar plancha y usarla</button>
+                                    </div>
+                                    <select id="label-avery" onchange="onLabelAveryChange()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                        <option value="">Sin plancha (impresión normal, como siempre)</option>
+                                        <optgroup label="Vicor (Argentina)">
+                                            <option value="V8755">Vicor 8755 · 48,5 x 16,9 mm · 64 por hoja (4 x 16)</option>
+                                        </optgroup>
+                                        <optgroup label="Avery 70 mm de ancho (3 columnas)">
+                                            <option value="3489">Avery 3489 · 70 x 29,7 mm · 30 por hoja (≈ 3x7 cm)</option>
+                                            <option value="3422">Avery 3422 · 70 x 35 mm · 24 por hoja</option>
+                                            <option value="3475">Avery 3475 · 70 x 36 mm · 24 por hoja</option>
+                                            <option value="3474">Avery 3474 · 70 x 37 mm · 24 por hoja</option>
+                                            <option value="3481">Avery 3481 · 70 x 41 mm · 21 por hoja</option>
+                                            <option value="3652">Avery 3652 · 70 x 42,3 mm · 21 por hoja</option>
+                                        </optgroup>
+                                        <optgroup label="Avery serie L (con separación entre etiquetas)">
+                                            <option value="L7651">Avery L7651 · 38,1 x 21,2 mm · 65 por hoja</option>
+                                            <option value="L7159">Avery L7159 · 63,5 x 33,9 mm · 24 por hoja</option>
+                                            <option value="L7160">Avery L7160 · 63,5 x 38,1 mm · 21 por hoja (≈ Pequeña)</option>
+                                            <option value="L7161">Avery L7161 · 63,5 x 46,6 mm · 18 por hoja</option>
+                                            <option value="L7162">Avery L7162 · 99,1 x 33,9 mm · 16 por hoja</option>
+                                            <option value="L7163">Avery L7163 · 99,1 x 38,1 mm · 14 por hoja</option>
+                                            <option value="L7173">Avery L7173 · 99,1 x 57 mm · 10 por hoja (≈ Grande)</option>
+                                            <option value="L7165">Avery L7165 · 99,1 x 67,7 mm · 8 por hoja</option>
+                                        </optgroup>
+                                    </select>
+                                    <div id="label-avery-options" class="hidden mt-3 space-y-3">
+                                        <p id="label-avery-info" class="text-xs text-gray-600"></p>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <label class="block">
+                                                <span class="block text-xs font-bold text-gray-700 mb-1">Empezar en etiqueta N°</span>
+                                                <input type="number" id="label-avery-start" min="1" value="1" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                            </label>
+                                            <div class="text-xs text-gray-500 flex items-center">Si la plancha ya está usada, poné el número de la primera libre (se cuenta de izquierda a derecha, fila por fila).</div>
+                                            <label class="block">
+                                                <span class="block text-xs font-bold text-gray-700 mb-1">Ajuste horizontal (mm)</span>
+                                                <input type="number" id="label-avery-offset-x" step="0.5" value="0" onchange="saveAveryOffsets()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                            </label>
+                                            <label class="block">
+                                                <span class="block text-xs font-bold text-gray-700 mb-1">Ajuste vertical (mm)</span>
+                                                <input type="number" id="label-avery-offset-y" step="0.5" value="0" onchange="saveAveryOffsets()" class="w-full px-3 py-2 rounded-lg border border-gray-300">
+                                            </label>
+                                        </div>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" id="label-avery-borders" class="mr-2">
+                                            <span class="text-xs">Imprimir bordes (para una prueba en hoja común)</span>
+                                        </label>
+                                        <p class="text-xs text-orange-700">Al imprimir: tamaño A4, escala 100% ("Tamaño real") y márgenes "Ninguno". Si sale corrido, usá los ajustes en mm (positivo = derecha / abajo).</p>
+                                    </div>
+                                </div>
+
                                 <div>
                                     <label class="block text-sm font-bold text-gray-700 mb-2">Información a Incluir</label>
                                     <div class="space-y-2">
@@ -4406,6 +4477,7 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             size: 'medium',
             customWidth: 70,   // mm, usado cuando size === 'custom'
             customHeight: 30,  // mm
+            avery: '',         // código de plancha Avery A4 ('' = impresión normal)
             includeName: true,
             includeCode: true,
             includePrice: true,
@@ -5462,7 +5534,174 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             return Math.min(max, Math.max(min, n));
         }
 
+        // ===== Planchas Avery A4 =====
+        // w/h = medida de cada etiqueta, cols/rows = grilla, hp/vp = paso horizontal/vertical (etiqueta + separación), en mm.
+        // Todas las planchas están centradas en la hoja A4 (210 x 297 mm), así que los márgenes se calculan.
+        const AVERY_SHEETS = {
+            'V8755': { w: 48.5, h: 16.9, cols: 4, rows: 16, hp: 48.5,  vp: 16.9 },  // Vicor 8755 (Argentina)
+            '3489':  { w: 70,   h: 29.7, cols: 3, rows: 10, hp: 70,    vp: 29.7 },
+            '3422':  { w: 70,   h: 35,   cols: 3, rows: 8,  hp: 70,    vp: 35 },
+            '3475':  { w: 70,   h: 36,   cols: 3, rows: 8,  hp: 70,    vp: 36 },
+            '3474':  { w: 70,   h: 37,   cols: 3, rows: 8,  hp: 70,    vp: 37 },
+            '3481':  { w: 70,   h: 41,   cols: 3, rows: 7,  hp: 70,    vp: 41 },
+            '3652':  { w: 70,   h: 42.3, cols: 3, rows: 7,  hp: 70,    vp: 42.3 },
+            'L7651': { w: 38.1, h: 21.2, cols: 5, rows: 13, hp: 40.6,  vp: 21.2 },
+            'L7159': { w: 63.5, h: 33.9, cols: 3, rows: 8,  hp: 66.04, vp: 33.9 },
+            'L7160': { w: 63.5, h: 38.1, cols: 3, rows: 7,  hp: 66.04, vp: 38.1 },
+            'L7161': { w: 63.5, h: 46.6, cols: 3, rows: 6,  hp: 66.04, vp: 46.6 },
+            'L7162': { w: 99.1, h: 33.9, cols: 2, rows: 8,  hp: 101.6, vp: 33.9 },
+            'L7163': { w: 99.1, h: 38.1, cols: 2, rows: 7,  hp: 101.6, vp: 38.1 },
+            'L7173': { w: 99.1, h: 57,   cols: 2, rows: 5,  hp: 101.6, vp: 57 },
+            'L7165': { w: 99.1, h: 67.7, cols: 2, rows: 4,  hp: 101.6, vp: 67.7 }
+        };
+
+        // Nombres para mostrar de cada plancha (para el buscador)
+        const SHEET_BRANDS = { V8755: 'Vicor 8755' };
+        function sheetDisplayName(code) {
+            if (SHEET_BRANDS[code]) return SHEET_BRANDS[code];
+            if (customLabelSheets[code]) return code + ' (mía)';
+            return 'Avery ' + code;
+        }
+
+        // Planchas que carga el usuario (modelos que no están en la lista), guardadas en este navegador
+        let customLabelSheets = {};
+        try { customLabelSheets = JSON.parse(localStorage.getItem('duran_motos_label_custom_sheets') || '{}') || {}; } catch (e) { customLabelSheets = {}; }
+        Object.entries(customLabelSheets).forEach(([code, sheet]) => { if (!AVERY_SHEETS[code]) AVERY_SHEETS[code] = sheet; });
+
+        function normalizeSheetCode(text) {
+            return String(text || '').toUpperCase()
+                .replace(/AVERY|ZWECKFORM|VICOR|ART[IÍ]CULO|ART\.?|MODELO|N[°º]/g, '')
+                .replace(/[^A-Z0-9]/g, '');
+        }
+
+        function findSheetCode(text) {
+            const q = normalizeSheetCode(text);
+            if (!q) return null;
+            const codes = Object.keys(AVERY_SHEETS);
+            // 1) coincidencia exacta (ej: L7160, 3489); 2) sin la letra de marca (8755 -> V8755)
+            return codes.find(c => c === q) || codes.find(c => c.replace(/^V/, '') === q) || null;
+        }
+
+        function fillSheetDatalist() {
+            const dl = document.getElementById('label-sheet-codes');
+            if (!dl) return;
+            dl.innerHTML = Object.keys(AVERY_SHEETS).map(c => {
+                const a = AVERY_SHEETS[c];
+                return `<option value="${c.replace(/^V(?=\d)/, '')}">${sheetDisplayName(c)} · ${a.w} x ${a.h} mm · ${a.cols * a.rows} por hoja</option>`;
+            }).join('');
+        }
+
+        function addCustomSheetOption(code) {
+            const sel = document.getElementById('label-avery');
+            if (!sel || [...sel.options].some(o => o.value === code)) return;
+            let group = document.getElementById('label-avery-mine');
+            if (!group) {
+                group = document.createElement('optgroup');
+                group.id = 'label-avery-mine';
+                group.label = 'Mis planchas (cargadas a mano)';
+                sel.appendChild(group);
+            }
+            const a = AVERY_SHEETS[code];
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.textContent = `${code} · ${String(a.w).replace('.', ',')} x ${String(a.h).replace('.', ',')} mm · ${a.cols * a.rows} por hoja`;
+            group.appendChild(opt);
+        }
+
+        function onLabelSheetSearch() {
+            const input = document.getElementById('label-sheet-search');
+            const msg = document.getElementById('label-sheet-search-msg');
+            const newBox = document.getElementById('label-sheet-new');
+            const text = input.value.trim();
+            if (!text) { msg.textContent = ''; newBox.classList.add('hidden'); return; }
+            const code = findSheetCode(text);
+            if (code) {
+                newBox.classList.add('hidden');
+                document.getElementById('label-avery').value = code;
+                onLabelAveryChange();
+                const a = AVERY_SHEETS[code];
+                msg.className = 'text-xs mb-2 text-green-700 font-bold';
+                msg.textContent = `✓ ${sheetDisplayName(code)} configurada: ${String(a.w).replace('.', ',')} x ${String(a.h).replace('.', ',')} mm, ${a.cols} x ${a.rows} = ${a.cols * a.rows} por hoja.`;
+            } else {
+                msg.className = 'text-xs mb-2 text-orange-700';
+                msg.textContent = normalizeSheetCode(text).length >= 3 ? 'No encontré ese modelo en la lista.' : '';
+                newBox.classList.toggle('hidden', normalizeSheetCode(text).length < 3);
+            }
+        }
+
+        function saveCustomLabelSheet() {
+            const code = normalizeSheetCode(document.getElementById('label-sheet-search').value);
+            const w = parseFloat(document.getElementById('new-sheet-w').value);
+            const h = parseFloat(document.getElementById('new-sheet-h').value);
+            const cols = parseInt(document.getElementById('new-sheet-cols').value);
+            const rows = parseInt(document.getElementById('new-sheet-rows').value);
+            const gx = parseFloat(document.getElementById('new-sheet-gx').value) || 0;
+            const gy = parseFloat(document.getElementById('new-sheet-gy').value) || 0;
+            if (!code || !(w > 0) || !(h > 0) || !(cols > 0) || !(rows > 0)) {
+                alert('Completá el modelo, el ancho, el alto, las columnas y las filas.');
+                return;
+            }
+            const totalW = cols * w + (cols - 1) * gx;
+            const totalH = rows * h + (rows - 1) * gy;
+            if (totalW > 210.5 || totalH > 297.5) {
+                alert(`Con esas medidas la grilla ocupa ${totalW.toFixed(1)} x ${totalH.toFixed(1)} mm y no entra en una hoja A4 (210 x 297 mm). Revisá los datos.`);
+                return;
+            }
+            const sheet = { w, h, cols, rows, hp: w + gx, vp: h + gy };
+            customLabelSheets[code] = sheet;
+            AVERY_SHEETS[code] = sheet;
+            localStorage.setItem('duran_motos_label_custom_sheets', JSON.stringify(customLabelSheets));
+            addCustomSheetOption(code);
+            fillSheetDatalist();
+            onLabelSheetSearch();
+        }
+
+        function getAveryLayout(code) {
+            const a = AVERY_SHEETS[code];
+            if (!a) return null;
+            const left = (210 - ((a.cols - 1) * a.hp + a.w)) / 2;
+            const top = (297 - ((a.rows - 1) * a.vp + a.h)) / 2;
+            return { ...a, left, top, perSheet: a.cols * a.rows };
+        }
+
+        function onLabelAveryChange() {
+            const sel = document.getElementById('label-avery');
+            localStorage.setItem('duran_motos_label_avery', sel ? sel.value : '');
+            updateLabelPreview();
+        }
+
+        function saveAveryOffsets() {
+            localStorage.setItem('duran_motos_label_avery_offset', JSON.stringify({
+                x: document.getElementById('label-avery-offset-x').value,
+                y: document.getElementById('label-avery-offset-y').value
+            }));
+        }
+
+        function refreshAveryOptions() {
+            const layout = getAveryLayout(labelConfig.avery);
+            const box = document.getElementById('label-avery-options');
+            const sizeSel = document.getElementById('label-size');
+            if (box) box.classList.toggle('hidden', !layout);
+            if (sizeSel) {
+                sizeSel.disabled = !!layout;
+                sizeSel.title = layout ? 'La medida la define la plancha elegida' : '';
+            }
+            const customBox = document.getElementById('label-custom-size');
+            if (customBox && layout) customBox.classList.add('hidden');
+            if (layout) {
+                const info = document.getElementById('label-avery-info');
+                if (info) info.textContent = `Etiqueta de ${String(layout.w).replace('.', ',')} x ${String(layout.h).replace('.', ',')} mm · ${layout.cols} columnas x ${layout.rows} filas = ${layout.perSheet} por hoja. La medida elegida arriba no se usa mientras haya plancha.`;
+                const start = document.getElementById('label-avery-start');
+                if (start) {
+                    start.max = layout.perSheet;
+                    if (parseInt(start.value) > layout.perSheet) start.value = layout.perSheet;
+                }
+            }
+        }
+
         function getLabelDims() {
+            const avery = getAveryLayout(labelConfig.avery);
+            if (avery) return { w: avery.w, h: avery.h };
             if (labelConfig.size === 'custom') {
                 return {
                     w: clampLabelMM(labelConfig.customWidth, 20, 200, 70),
@@ -5476,8 +5715,10 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
         function applyLabelSize(el, extraClasses) {
             const dims = getLabelDims();
             const compact = dims.h <= 35 || dims.w <= 50;
-            el.className = `label-preview label-${labelConfig.size}${compact ? ' label-compact' : ''}${extraClasses ? ' ' + extraClasses : ''}`;
-            if (labelConfig.size === 'custom') {
+            const tiny = dims.h <= 22;
+            const avery = getAveryLayout(labelConfig.avery);
+            el.className = `label-preview ${avery ? 'label-avery' : 'label-' + labelConfig.size}${compact ? ' label-compact' : ''}${tiny ? ' label-tiny' : ''}${extraClasses ? ' ' + extraClasses : ''}`;
+            if (avery || labelConfig.size === 'custom') {
                 el.style.width = dims.w + 'mm';
                 el.style.height = dims.h + 'mm';
                 el.style.minHeight = '0';
@@ -5490,13 +5731,15 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
 
         // Parámetros del código de barras según el tamaño (los 3 originales no cambian)
         function getBarcodeOptions() {
-            if (labelConfig.size === 'small')  return { width: 1,   height: 30 };
-            if (labelConfig.size === 'medium') return { width: 1.5, height: 40 };
-            if (labelConfig.size === 'large')  return { width: 2,   height: 50 };
+            const isAvery = !!getAveryLayout(labelConfig.avery);
+            if (!isAvery && labelConfig.size === 'small')  return { width: 1,   height: 30 };
+            if (!isAvery && labelConfig.size === 'medium') return { width: 1.5, height: 40 };
+            if (!isAvery && labelConfig.size === 'large')  return { width: 2,   height: 50 };
             const dims = getLabelDims();
             return {
                 width: dims.w <= 60 ? 1 : dims.w <= 85 ? 1.3 : 2,
-                height: Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
+                // En etiquetas mini, cada línea de texto que se desactiva le deja ~4px más al código de barras
+                height: dims.h <= 22 ? 10 + 4 * [labelConfig.includeCompany, labelConfig.includeName, labelConfig.includeCode].filter(v => !v).length - (labelConfig.includeCategory ? 4 : 0) : Math.round(Math.max(14, Math.min(60, dims.h * 0.75)))
             };
         }
 
@@ -5514,6 +5757,8 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             labelConfig.customWidth = clampLabelMM(document.getElementById('label-custom-width')?.value, 20, 200, 70);
             labelConfig.customHeight = clampLabelMM(document.getElementById('label-custom-height')?.value, 15, 200, 30);
             localStorage.setItem('duran_motos_label_size', labelConfig.size);
+            labelConfig.avery = document.getElementById('label-avery')?.value || '';
+            refreshAveryOptions();
             labelConfig.includeName = document.getElementById('include-name').checked;
             labelConfig.includeCode = document.getElementById('include-code').checked;
             labelConfig.includePrice = document.getElementById('include-price').checked;
@@ -5671,7 +5916,81 @@ No cubre daños por mal uso, humedad, golpes o sobrecarga eléctrica.</textarea>
             document.getElementById('labels-modal').style.display = 'none';
         }
 
+        // Impresión sobre plancha Avery A4: cada etiqueta va en su casillero exacto de la hoja
+        function printAveryLabels(layout) {
+            const labelEls = [...document.getElementById('labels-grid').children];
+            const startInput = parseInt(document.getElementById('label-avery-start')?.value) || 1;
+            const start = Math.min(Math.max(startInput, 1), layout.perSheet) - 1;
+            const offX = parseFloat(document.getElementById('label-avery-offset-x')?.value) || 0;
+            const offY = parseFloat(document.getElementById('label-avery-offset-y')?.value) || 0;
+            const showBorders = document.getElementById('label-avery-borders')?.checked;
+
+            const pages = [];
+            labelEls.forEach((el, i) => {
+                const slot = start + i;
+                const page = Math.floor(slot / layout.perSheet);
+                const pos = slot % layout.perSheet;
+                const col = pos % layout.cols;
+                const row = Math.floor(pos / layout.cols);
+                const left = layout.left + col * layout.hp + offX;
+                const top = layout.top + row * layout.vp + offY;
+                const clone = el.cloneNode(true);
+                clone.removeAttribute('id');
+                clone.style.left = left.toFixed(2) + 'mm';
+                clone.style.top = top.toFixed(2) + 'mm';
+                clone.style.width = layout.w + 'mm';
+                clone.style.height = layout.h + 'mm';
+                (pages[page] = pages[page] || []).push(clone.outerHTML);
+            });
+            const pagesHtml = pages.map(p => `<div class="sheet">${(p || []).join('')}</div>`).join('');
+
+            const printWin = window.open('', '_blank', 'width=900,height=700');
+            if (!printWin) { alert('Por favor permite las ventanas emergentes para imprimir.'); return; }
+            printWin.document.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+@page { size: A4 portrait; margin: 0; }
+html, body { margin: 0; padding: 0; background: white; font-family: Inter, Arial, sans-serif; }
+.sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+.label-preview {
+    position: absolute;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2mm; margin: 0 !important; overflow: hidden;
+    background: transparent; border: ${showBorders ? '0.2mm dashed #999' : 'none'} !important;
+    border-radius: 0 !important; box-shadow: none !important; min-height: 0 !important;
+}
+.barcode-container { margin: 3px 0; }
+.barcode-container svg { max-width: 100%; height: auto; display: block; }
+.label-text  { font-size: 10px; text-align: center; margin: 1px 0; font-weight: bold; line-height: 1.15; }
+.label-price { font-size: 14px; font-weight: bold; color: #059669; }
+.label-compact { padding: 1.5mm 2mm !important; }
+.label-compact .label-text { font-size: 7.5px; margin: 0; }
+.label-compact .label-price { font-size: 10px; line-height: 1.15; }
+.label-compact .barcode-container { margin: 1px 0; }
+.label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly; }
+.label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+.label-tiny .barcode-container { margin: 0; }
+</style>
+</head>
+<body>${pagesHtml}
+<script>
+window.onload = function() {
+    setTimeout(function() { window.print(); setTimeout(function() { window.close(); }, 600); }, 400);
+};
+<\/script>
+</body>
+</html>`);
+            printWin.document.close();
+        }
+
         function printLabels() {
+            const averyLayout = getAveryLayout(labelConfig.avery);
+            if (averyLayout) { printAveryLabels(averyLayout); return; }
             // Abrir ventana limpia aislada para imprimir etiquetas
             // (evita conflictos con los @media print del módulo presupuesto)
             const labelsHtml = document.getElementById('labels-grid').innerHTML;
@@ -5712,6 +6031,10 @@ body { font-family: Inter, Arial, sans-serif; background: white; padding: 8mm; }
 .label-compact .label-text { font-size: 7.5px; margin: 0; line-height: 1.15; }
 .label-compact .label-price { font-size: 10px; line-height: 1.15; }
 .label-compact .barcode-container { margin: 1px 0; }
+.label-tiny { padding: 0.6mm 1.2mm !important; justify-content: space-evenly; }
+.label-tiny .label-text { font-size: 5.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.label-tiny .label-price { font-size: 7.5px; line-height: 1.2; }
+.label-tiny .barcode-container { margin: 0; }
 .label-print  { border: 1px solid #ccc; box-shadow: none; }
 .barcode-container { margin: 5px 0; }
 .barcode-container svg { max-width: 100%; height: auto; }
@@ -8361,6 +8684,18 @@ ${preview ? '' : '<script>window.onload = function () { setTimeout(function () {
                 }
                 const customBox = document.getElementById('label-custom-size');
                 if (customBox && sizeSelect) customBox.classList.toggle('hidden', sizeSelect.value !== 'custom');
+                Object.keys(customLabelSheets).forEach(addCustomSheetOption);
+                fillSheetDatalist();
+                const savedAvery = localStorage.getItem('duran_motos_label_avery');
+                const averySelect = document.getElementById('label-avery');
+                if (savedAvery && averySelect && [...averySelect.options].some(o => o.value === savedAvery)) {
+                    averySelect.value = savedAvery;
+                }
+                const savedOffset = JSON.parse(localStorage.getItem('duran_motos_label_avery_offset') || 'null');
+                if (savedOffset) {
+                    document.getElementById('label-avery-offset-x').value = savedOffset.x || 0;
+                    document.getElementById('label-avery-offset-y').value = savedOffset.y || 0;
+                }
             } catch (e) { console.warn('No se pudo restaurar el tamaño de etiqueta', e); }
             
             // Agregar algunas reparaciones de ejemplo si no hay datos (solo en modo demostracion)
